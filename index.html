@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jana Laporan Program Pintar - SK Batu Sembilan</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+
+        /* --- STYLES UNTUK TEMPLATE LAPORAN --- */
+        #report-preview-modal {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85);
+            z-index: 9999; overflow-y: auto; display: none;
+            padding: 20px; backdrop-filter: blur(5px);
+        }
+
+        #report-content {
+            background: white; width: 210mm; height: 296mm; 
+            overflow: hidden; margin: 0 auto; color: #1f2937;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+            position: relative; font-family: 'Inter', sans-serif !important; 
+            padding: 10mm 15mm; box-sizing: border-box;
+            display: flex; flex-direction: column; justify-content: space-between; 
+        }
+
+        .report-grid {
+            display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 6px;
+        }
+        
+        .report-img {
+            width: calc((100% - 16px) / 3); height: 110px; object-fit: cover;
+            border-radius: 6px; border: 1px solid #e5e7eb; background-color: #f9fafb;
+        }
+
+        .section-title {
+            color: #1e3a8a; font-weight: 800; font-size: 0.85rem; 
+            text-transform: uppercase; letter-spacing: 0.05em;
+            margin-bottom: 0.1rem; border-bottom: 2px solid #e5e7eb;
+            padding-bottom: 1px; margin-top: 0.2rem; text-align: center; 
+        }
+
+        .inline-info-row {
+            display: flex; align-items: baseline; font-size: 0.85rem; line-height: 1.35; margin-bottom: 2px;
+        }
+        
+        .inline-label {
+            color: #4b5563; font-weight: 700; text-transform: uppercase; width: 85px; flex-shrink: 0; font-size: 0.8rem;
+        }
+
+        .inline-sep { margin-right: 8px; color: #4b5563; }
+        .inline-value { color: #111827; font-weight: 600; flex-grow: 1; }
+        
+        .content-text { font-size: 0.85rem; line-height: 1.35; color: #374151; }
+
+        .box-strength { background-color: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 6px; padding: 6px 10px; height: 100%; }
+        .box-weakness { background-color: #fef2f2; border: 1px solid #fecaca; border-radius: 6px; padding: 6px 10px; height: 100%; }
+
+        .spinner {
+            border: 3px solid rgba(255, 255, 255, 0.3); border-radius: 50%; border-top: 3px solid white;
+            width: 20px; height: 20px; animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        .btn-ai-main {
+            background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%); color: white;
+            font-weight: 700; font-size: 0.85rem; padding: 10px 16px; border-radius: 8px;
+            display: inline-flex; align-items: center; justify-content: center; width: 100%; gap: 8px;
+            transition: all 0.3s; border: none; cursor: pointer; box-shadow: 0 4px 6px rgba(37, 99, 235, 0.25);
+            margin-bottom: 12px;
+        }
+        .btn-ai-main:hover { transform: translateY(-2px); box-shadow: 0 6px 10px rgba(37, 99, 235, 0.35); filter: brightness(1.1); }
+        .btn-ai-main:disabled { opacity: 0.7; cursor: not-allowed; transform: none; background: #9ca3af; }
+
+        /* Auto-resize textarea hide scrollbar */
+        .auto-resize-textarea { resize: none; overflow: hidden; }
+    </style>
+</head>
+<body class="min-h-screen relative">
+
+    <div id="app-container" class="max-w-4xl mx-auto p-6 my-8 bg-white shadow-xl rounded-xl border border-gray-100 relative">
+        
+        <!-- API Key Settings Button -->
+        <div class="absolute top-6 right-6 z-30">
+            <button onclick="toggleApiSettings()" class="text-gray-300 hover:text-gray-500 p-1" title="Tetapan">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+            </button>
+        </div>
+
+        <div id="apiSettings" class="hidden absolute top-14 right-6 bg-white border shadow-lg p-4 rounded-lg w-80 z-20">
+            <h4 class="font-bold text-sm mb-3 border-b pb-1">Tetapan Sistem</h4>
+            <div class="mb-4">
+                <label class="block text-xs font-semibold text-gray-700 mb-1">Apps Script URL (Terkini)</label>
+                <input type="text" id="scriptUrlInput" class="w-full border rounded p-1.5 text-xs mb-1">
+            </div>
+            <div class="mb-4">
+                <label class="block text-xs font-semibold text-gray-700 mb-1">Gemini API Key (Pilihan)</label>
+                <input type="password" id="userApiKey" class="w-full border rounded p-1.5 text-xs mb-1">
+            </div>
+            <button onclick="saveSettings()" class="w-full bg-blue-600 text-white text-xs py-2 rounded hover:bg-blue-700 font-bold">SIMPAN TETAPAN</button>
+        </div>
+
+        <div class="text-center mb-8 border-b border-gray-100 pb-6">
+            <h1 class="text-3xl font-extrabold text-gray-900 tracking-tight">Penjana Laporan <span class="text-blue-600">Automatik</span></h1>
+            <p class="text-gray-500 font-medium">SK Batu Sembilan</p>
+        </div>
+
+        <form id="reportForm" onsubmit="event.preventDefault(); startGenerationProcess();">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <!-- Column 1: Maklumat Asas -->
+                <div class="space-y-5">
+                    <h3 class="text-lg font-bold text-gray-800 border-l-4 border-blue-600 pl-3">Maklumat Asas</h3>
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-1">Nama Program / Aktiviti <span class="text-red-500">*</span></label>
+                        <input type="text" id="inputNama" required class="standard-input w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 border p-2.5 transition text-sm" placeholder="Contoh: Majlis Sambutan Hari Guru 2024">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-1">Unit</label>
+                        <select id="inputUnit" required class="standard-input w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 border p-2.5 transition text-sm bg-white">
+                            <option value="Unit Pentadbiran">Unit Pentadbiran</option>
+                            <option value="Unit Kurikulum">Unit Kurikulum</option>
+                            <option value="Unit Hal Ehwal Murid">Unit Hal Ehwal Murid</option>
+                            <option value="Unit Kokurikulum">Unit Kokurikulum</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-1">Anjuran <span class="text-red-500">*</span></label>
+                        <input type="text" id="inputAnjuran" required class="standard-input w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 border p-2.5 transition text-sm" placeholder="Contoh: Panitia Bahasa Melayu">
+                    </div>
+                    
+                    <!-- Tarikh & Masa Layout -->
+                    <div class="bg-gray-50 p-3 rounded-lg border border-gray-200 space-y-3">
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1">Tarikh Program <span class="text-red-500">*</span></label>
+                            <div class="flex items-center gap-2">
+                                <input type="date" id="inputTarikhMula" required class="standard-input w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 border p-2.5 transition text-sm" title="Tarikh Mula">
+                                <span class="text-gray-500 text-sm font-semibold">hingga</span>
+                                <input type="date" id="inputTarikhTamat" class="standard-input w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 border p-2.5 transition text-sm" title="Tarikh Tamat (Pilihan)">
+                            </div>
+                            <p class="text-[0.7rem] text-gray-500 mt-1.5 italic">* Kosongkan tarikh "hingga" jika program hanya berlangsung 1 hari.</p>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-sm font-semibold text-gray-700 mb-1">Masa <span class="text-red-500">*</span></label>
+                                <input type="text" id="inputMasa" required class="standard-input w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 border p-2.5 transition text-sm" placeholder="8.00 Pg - 12.00 Tgh">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-semibold text-gray-700 mb-1">Tempat <span class="text-red-500">*</span></label>
+                                <input type="text" id="inputTempat" required class="standard-input w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 border p-2.5 transition text-sm" placeholder="Dewan Terbuka">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-1">Sasaran <span class="text-red-500">*</span></label>
+                        <input type="text" id="inputSasaran" required class="standard-input w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 border p-2.5 transition text-sm" placeholder="Semua Guru & Murid">
+                    </div>
+                </div>
+
+                <!-- Column 2: Perincian Laporan (DYNAMIC BULLETS) -->
+                <div class="space-y-5">
+                    <div class="flex items-center justify-between border-l-4 border-blue-600 pl-3">
+                        <h3 class="text-lg font-bold text-gray-800">Perincian Laporan</h3>
+                    </div>
+
+                    <button type="button" onclick="generateAutoReport()" class="btn-ai-main group">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 group-hover:animate-pulse" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-11a1 1 0 10-2 0v2H7a1 1 0 100 2h2v2a1 1 0 102 0v-2h2a1 1 0 100-2h-2V7z" clip-rule="evenodd" />
+                        </svg>
+                        <span>✨ JANA ISI LENGKAP (AUTO)</span>
+                    </button>
+                    
+                    <!-- OBJEKTIF (DYNAMIC LIST) -->
+                    <div class="bg-gray-50 p-3 rounded-lg border border-gray-200">
+                        <div class="flex justify-between items-end mb-2">
+                            <label class="block text-sm font-bold text-gray-700">Objektif <span class="text-red-500">*</span></label>
+                            <span class="text-xs text-gray-500 font-medium">Maks 2 poin</span>
+                        </div>
+                        <div id="objektifContainer" class="space-y-2"></div>
+                        <button type="button" id="btnTambahObjektif" onclick="addBulletRow('objektifContainer', 'objektif-item', 2, 'Taipkan objektif...')" class="mt-2 text-xs text-blue-600 font-bold hover:text-blue-800 transition flex items-center gap-1">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
+                            Tambah Poin Objektif
+                        </button>
+                    </div>
+
+                    <!-- AKTIVITI (DYNAMIC LIST) -->
+                    <div class="bg-gray-50 p-3 rounded-lg border border-gray-200">
+                        <div class="flex justify-between items-end mb-2">
+                            <label class="block text-sm font-bold text-gray-700">Ringkasan Aktiviti <span class="text-red-500">*</span></label>
+                            <span class="text-xs text-gray-500 font-medium">Maks 5 poin</span>
+                        </div>
+                        <div id="aktivitiContainer" class="space-y-2"></div>
+                        <button type="button" id="btnTambahAktiviti" onclick="addBulletRow('aktivitiContainer', 'aktiviti-item', 5, 'Taipkan aktiviti...')" class="mt-2 text-xs text-blue-600 font-bold hover:text-blue-800 transition flex items-center gap-1">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
+                            Tambah Poin Aktiviti
+                        </button>
+                    </div>
+
+                    <!-- KEKUATAN & KELEMAHAN -->
+                    <div class="grid grid-cols-2 gap-4">
+                         <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1">Kekuatan <span class="text-red-500">*</span></label>
+                            <textarea id="inputKekuatan" required rows="2" class="standard-input w-full rounded-lg border-gray-300 shadow-sm focus:border-green-500 focus:ring-green-500 border p-2.5 transition text-sm" placeholder="1 poin kekuatan utama..."></textarea>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1">Kelemahan <span class="text-red-500">*</span></label>
+                            <textarea id="inputKelemahan" required rows="2" class="standard-input w-full rounded-lg border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500 border p-2.5 transition text-sm" placeholder="1 poin kelemahan utama..."></textarea>
+                        </div>
+                    </div>
+
+                     <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-1">Rumusan & Cadangan <span class="text-red-500">*</span></label>
+                        <textarea id="inputCadangan" required rows="2" class="standard-input w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 border p-2.5 transition text-sm" placeholder="Rumusan / cadangan ringkas..."></textarea>
+                    </div>
+                    
+                    <div class="border-t pt-4 mt-2">
+                         <label class="block text-sm font-semibold text-gray-700 mb-1">DISEDIAKAN OLEH (Nama) <span class="text-red-500">*</span></label>
+                         <input type="text" id="inputDisediakan" list="guruList" required class="standard-input w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 border p-2.5 transition text-sm" placeholder="Pilih atau taip nama guru...">
+                         <datalist id="guruList"></datalist>
+                    </div>
+                    <div>
+                         <label class="block text-sm font-semibold text-gray-700 mb-1">JAWATAN <span class="text-red-500">*</span></label>
+                         <input type="text" id="inputJawatan" required class="standard-input w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 border p-2.5 transition text-sm" placeholder="Cth: Setiausaha Program">
+                    </div>
+                </div>
+            </div>
+
+            <!-- UPLOAD GAMBAR -->
+            <div class="mt-8 p-6 border-2 border-dashed border-gray-300 rounded-xl bg-blue-50/50 text-center hover:bg-blue-50 transition relative">
+                <div class="space-y-1">
+                    <svg class="mx-auto h-12 w-12 text-gray-400" stroke="currentColor" fill="none" viewBox="0 0 48 48">
+                        <path d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8m-12 4h.02" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                    <div class="flex text-sm text-gray-600 justify-center">
+                        <label for="inputGambar" class="relative cursor-pointer bg-white rounded-md font-medium text-blue-600 hover:text-blue-500 focus-within:outline-none focus-within:ring-2 focus-within:ring-offset-2 focus-within:ring-blue-500">
+                            <span class="px-1">Muat naik gambar</span>
+                            <input id="inputGambar" name="inputGambar" type="file" class="sr-only" multiple accept="image/*" onchange="previewImages()">
+                        </label>
+                        <p class="pl-1">atau seret dan lepas</p>
+                    </div>
+                    <p class="text-xs text-gray-500 font-semibold">Minima 3 dan Maksima 6 keping gambar.</p>
+                </div>
+                <div id="formPreview" class="grid grid-cols-6 gap-2 mt-4"></div>
+            </div>
+
+            <div id="validationMsg" class="mt-6 text-center text-red-600 font-bold text-sm bg-red-50 p-2 rounded hidden border border-red-200">
+                Sila lengkapkan semua butiran wajib, pastikan setiap poin diisi & muat naik sekurang-kurangnya 3 gambar.
+            </div>
+
+            <div class="mt-4 flex justify-end gap-4 border-t pt-6">
+                <button type="button" onclick="resetForm()" class="px-6 py-2.5 bg-white text-gray-700 font-semibold rounded-lg border border-gray-300 hover:bg-gray-50 transition shadow-sm text-sm">
+                    Set Semula
+                </button>
+                <button type="submit" id="btnGenerate" disabled class="px-8 py-2.5 bg-gray-400 text-white font-bold rounded-lg shadow-md cursor-not-allowed transition flex items-center text-sm">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                    </svg>
+                    JANA PDF & HANTAR DATA
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- PREVIEW MODAL -->
+    <div id="report-preview-modal">
+        <div class="flex justify-between items-center max-w-[210mm] mx-auto mb-4">
+            <div class="text-white flex items-center gap-3">
+                <div id="loading-spinner" class="spinner hidden"></div>
+                <div>
+                    <h2 class="text-lg font-bold">Pratinjau Cetakan</h2>
+                    <span id="loading-text" class="text-xs opacity-80">Menyediakan fail...</span>
+                </div>
+            </div>
+            <button onclick="closeModal()" class="px-4 py-2 bg-white/10 text-white rounded-lg text-sm hover:bg-white/20 backdrop-blur-sm transition border border-white/20">
+                Tutup / Batal
+            </button>
+        </div>
+        
+        <div id="report-content">
+            <div>
+                <!-- Header (Logo & Sekolah) -->
+                <div class="flex flex-col items-center border-b-[3px] border-blue-900 pb-2 mb-2 relative text-center">
+                    <div class="mb-1">
+                        <img src="https://i.imgur.com/ja7zoYs.png" alt="Logo Sekolah" class="h-14 w-auto" crossorigin="anonymous">
+                    </div>
+                    <div class="w-full mt-1">
+                        <h1 class="text-[1.2rem] font-extrabold text-gray-900 uppercase tracking-tight leading-none mb-1">SEKOLAH KEBANGSAAN BATU SEMBILAN</h1>
+                        <p class="text-[0.75rem] font-medium text-gray-600 leading-none mb-1.5">Jalan Cheras, Batu 9, 43200 Cheras, Selangor</p>
+                        <div class="inline-block bg-blue-900 text-white text-[0.75rem] font-bold px-4 py-0.5 rounded-full uppercase tracking-wide shadow-sm mt-0.5">
+                            ONE PAGE REPORT
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Info Block (Maklumat Asas) -->
+                <div class="bg-gray-50 rounded-lg p-2 mb-2 border border-gray-100 shadow-sm">
+                    <div class="text-center border-b border-gray-200 pb-1 mb-1">
+                        <p id="outNama" class="text-[1.05rem] font-bold text-blue-900 leading-tight uppercase">-</p>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-x-6 gap-y-0.5 mt-2">
+                        <div>
+                            <div class="inline-info-row"><span class="inline-label">Unit</span><span class="inline-sep">:</span><span id="outUnit" class="inline-value font-bold uppercase">-</span></div>
+                            <div class="inline-info-row"><span class="inline-label">Tarikh</span><span class="inline-sep">:</span><span id="outTarikh" class="inline-value">-</span></div>
+                            <div class="inline-info-row"><span class="inline-label">Tempat</span><span class="inline-sep">:</span><span id="outTempat" class="inline-value">-</span></div>
+                        </div>
+                        <div>
+                            <div class="inline-info-row"><span class="inline-label">Anjuran</span><span class="inline-sep">:</span><span id="outAnjuran" class="inline-value">-</span></div>
+                            <div class="inline-info-row"><span class="inline-label">Masa</span><span class="inline-sep">:</span><span id="outMasa" class="inline-value">-</span></div>
+                            <div class="inline-info-row"><span class="inline-label">Sasaran</span><span class="inline-sep">:</span><span id="outSasaran" class="inline-value">-</span></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Main Content (Isi Laporan) -->
+                <div class="space-y-2"> 
+                    <div>
+                        <h4 class="section-title">OBJEKTIF PROGRAM</h4>
+                        <div id="outObjektif" class="content-text bg-white px-1">-</div>
+                    </div>
+                    <div>
+                        <h4 class="section-title">RINGKASAN AKTIVITI</h4>
+                        <div id="outAktiviti" class="content-text bg-white px-1">-</div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3 mt-1"> 
+                        <div class="box-strength shadow-sm">
+                            <h4 class="section-title text-green-700 border-green-200" style="margin-top: 0;">KEKUATAN</h4>
+                            <div id="outKekuatan" class="content-text" style="text-align: justify;">-</div>
+                        </div>
+                        <div class="box-weakness shadow-sm">
+                            <h4 class="section-title text-red-700 border-red-200" style="margin-top: 0;">KELEMAHAN</h4>
+                            <div id="outKelemahan" class="content-text" style="text-align: justify;">-</div>
+                        </div>
+                    </div>
+                    <div>
+                        <h4 class="section-title">RUMUSAN & CADANGAN</h4>
+                        <div id="outCadangan" class="content-text bg-white px-1" style="text-align: justify;">-</div>
+                    </div>
+                </div>
+
+                <!-- Gambar (Lampiran) -->
+                <div class="mt-2">
+                    <h4 class="section-title mb-1">LAMPIRAN BERGAMBAR</h4>
+                    <div id="outImages" class="report-grid"></div>
+                </div>
+            </div>
+
+            <!-- Signature Block -->
+            <div class="pt-3 border-t-2 border-gray-200 grid grid-cols-2 gap-10 mt-auto">
+                <div class="text-center">
+                    <p class="text-[0.75rem] font-semibold text-gray-500 mb-8">Disediakan Oleh:</p>
+                    <div class="border-b border-gray-400 w-3/4 mx-auto mb-1"></div>
+                    <p class="text-[0.8rem] font-bold uppercase text-gray-800">( <span id="outDisediakan"></span> )</p>
+                    <p class="text-[0.7rem] text-gray-600 mt-0.5" id="outJawatan">Setiausaha Program</p>
+                </div>
+                <div class="text-center">
+                    <p class="text-[0.75rem] font-semibold text-gray-500 mb-8">Disahkan Oleh:</p>
+                    <div class="border-b border-gray-400 w-3/4 mx-auto mb-1"></div>
+                    <p class="text-[0.8rem] font-bold uppercase text-gray-800">( MOHD NAZRI BIN MASH TUKI )</p>
+                    <p class="text-[0.7rem] text-gray-600 mt-0.5">Guru Besar SK Batu Sembilan</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const standardFields = ['Nama', 'Unit', 'Anjuran', 'TarikhMula', 'TarikhTamat', 'Masa', 'Tempat', 'Sasaran', 'Kekuatan', 'Kelemahan', 'Cadangan', 'Disediakan', 'Jawatan'];
+        let uploadedImages = [];
+        
+        // Kunci API dikendalikan oleh persekitaran deployment, jadi ia dibiarkan kosong
+        const apiKey = "";
+        const defaultScriptUrl = "https://script.google.com/macros/s/AKfycbxJ9RM_2pavwB4W7u278Khh4QK6KCUHS8TE0ZgdSPndDFTFoSxVyVLd-5naVdtS1Kqx9Q/exec";
+        let scriptUrl = localStorage.getItem('scriptUrl') || defaultScriptUrl; 
+
+        // --- SISTEM DYNAMIC BULLET LIST ---
+        function autoResizeTextarea(element) {
+            element.style.height = 'auto';
+            element.style.height = (element.scrollHeight) + 'px';
+        }
+
+        function addBulletRow(containerId, inputClass, maxItems, placeholder = "", value = "") {
+            const container = document.getElementById(containerId);
+            const currentItems = container.querySelectorAll(`.${inputClass}`).length;
+            
+            if (currentItems >= maxItems) return; 
+
+            const row = document.createElement('div');
+            row.className = "flex items-start gap-2 animate-fade-in";
+            
+            const icon = containerId === 'objektifContainer' 
+                ? `<span class="mt-2 text-gray-600 font-bold text-sm min-w-[15px]">${currentItems + 1}.</span>`
+                : `<span class="mt-1.5 text-gray-400 text-lg leading-none min-w-[15px]">•</span>`;
+
+            row.innerHTML = `
+                ${icon}
+                <textarea rows="1" class="${inputClass} auto-resize-textarea w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 border p-2 text-sm bg-white" 
+                    placeholder="${placeholder}" oninput="autoResizeTextarea(this); saveDynamicData(); validateForm();">${value}</textarea>
+                <button type="button" onclick="removeBulletRow(this, '${containerId}', '${inputClass}', ${maxItems})" class="mt-1 p-1 text-red-500 hover:bg-red-50 rounded transition" title="Padam Poin">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                </button>
+            `;
+            container.appendChild(row);
+            
+            updateDynamicUI(containerId, inputClass, maxItems);
+            saveDynamicData();
+            validateForm();
+            
+            if (value) {
+                const newTextarea = row.querySelector('textarea');
+                setTimeout(() => autoResizeTextarea(newTextarea), 10);
+            }
+        }
+
+        function removeBulletRow(btnElement, containerId, inputClass, maxItems) {
+            btnElement.parentElement.remove();
+            updateDynamicUI(containerId, inputClass, maxItems);
+            saveDynamicData();
+            validateForm();
+        }
+
+        function updateDynamicUI(containerId, inputClass, maxItems) {
+            const container = document.getElementById(containerId);
+            const items = container.querySelectorAll(`.${inputClass}`);
+            
+            if (containerId === 'objektifContainer') {
+                items.forEach((item, index) => {
+                    item.previousElementSibling.innerText = `${index + 1}.`;
+                });
+            }
+
+            const btnId = containerId === 'objektifContainer' ? 'btnTambahObjektif' : 'btnTambahAktiviti';
+            const addBtn = document.getElementById(btnId);
+            if (items.length >= maxItems) {
+                addBtn.style.display = 'none';
+            } else {
+                addBtn.style.display = 'inline-flex';
+            }
+        }
+
+        function getDynamicValues(inputClass) {
+            const nodes = document.querySelectorAll(`.${inputClass}`);
+            return Array.from(nodes).map(n => n.value.trim()).filter(v => v !== "");
+        }
+
+        // --- SISTEM LOAD/SAVE DATA ---
+        function saveDynamicData() {
+            const objValues = getDynamicValues('objektif-item');
+            const aktValues = getDynamicValues('aktiviti-item');
+            localStorage.setItem('laporan_Objektif', JSON.stringify(objValues));
+            localStorage.setItem('laporan_Aktiviti', JSON.stringify(aktValues));
+        }
+
+        function loadDynamicData() {
+            document.getElementById('objektifContainer').innerHTML = '';
+            document.getElementById('aktivitiContainer').innerHTML = '';
+            
+            try {
+                const objSaved = JSON.parse(localStorage.getItem('laporan_Objektif') || '[]');
+                if (objSaved.length > 0) {
+                    objSaved.forEach(val => addBulletRow('objektifContainer', 'objektif-item', 2, 'Taipkan objektif...', val));
+                } else {
+                    addBulletRow('objektifContainer', 'objektif-item', 2, 'Taipkan objektif...');
+                }
+
+                const aktSaved = JSON.parse(localStorage.getItem('laporan_Aktiviti') || '[]');
+                if (aktSaved.length > 0) {
+                    aktSaved.forEach(val => addBulletRow('aktivitiContainer', 'aktiviti-item', 5, 'Taipkan aktiviti...', val));
+                } else {
+                    addBulletRow('aktivitiContainer', 'aktiviti-item', 5, 'Taipkan aktiviti...');
+                }
+            } catch (e) {
+                addBulletRow('objektifContainer', 'objektif-item', 2, 'Taipkan objektif...');
+                addBulletRow('aktivitiContainer', 'aktiviti-item', 5, 'Taipkan aktiviti...');
+            }
+        }
+
+        // --- BINDING EVENTS STANDARD TEXT INPUTS ---
+        window.addEventListener('load', () => {
+            standardFields.forEach(f => {
+                const s = localStorage.getItem('laporan_' + f);
+                const el = document.getElementById('input' + f);
+                if (s && el) el.value = s;
+            });
+            loadDynamicData();
+            fetchTeacherNames();
+            validateForm();
+        });
+
+        document.querySelectorAll('.standard-input').forEach(el => {
+            el.addEventListener('input', (e) => {
+                const id = e.target.id.replace('input', '');
+                localStorage.setItem('laporan_' + id, e.target.value);
+                validateForm();
+            });
+        });
+
+        // --- AI GENERATION WITH EXPONENTIAL BACKOFF (ROBUST FETCH) ---
+        function parseAiListToArray(text) {
+            if (!text) return [];
+            return text.split('\n')
+                       .map(line => line.replace(/^(\d{1,2}\.|[-•])\s*/, '').trim())
+                       .filter(line => line.length > 0);
+        }
+
+        async function generateAutoReport() {
+            const btn = document.querySelector('.btn-ai-main');
+            const originalContent = btn.innerHTML;
+            const program = document.getElementById('inputNama').value;
+            const unit = document.getElementById('inputUnit').value;
+            if (!program) { alert("Sila isi Nama Program terlebih dahulu."); return; }
+            
+            btn.innerHTML = `<span>✨ Menjana Isi... Sila Tunggu</span>`;
+            btn.disabled = true;
+
+            try {
+                let contextPrompt = "ARAHAN PENTING: Laporan ini adalah 'One Page Report'. SEMUA jawapan Kekuatan, Kelemahan, & Rumusan MESTILAH 1 POINT SAHAJA.";
+                const lowerName = program.toLowerCase();
+                
+                if (lowerName.includes("watikah") || lowerName.includes("pengawas")) contextPrompt += " Fokus: Kepimpinan, sahsiah, disiplin.";
+                else if (lowerName.includes("sukan") || lowerName.includes("merentas")) contextPrompt += " Fokus: Kesihatan fizikal dan semangat kesukanan.";
+                else if (lowerName.includes("kurikulum") || lowerName.includes("akademik")) contextPrompt += " Fokus: Kecemerlangan ilmu dan akademik.";
+                else if (lowerName.includes("bengkel") || lowerName.includes("kem")) contextPrompt += " Fokus: Pemahaman dan ilmu praktikal.";
+
+                const prompt = `Jana isi untuk program: "${program}" (Anjuran: ${unit}). ${contextPrompt}`;
+
+                const payload = {
+                    contents: [{ parts: [{ text: prompt }] }],
+                    generationConfig: {
+                        responseMimeType: "application/json",
+                        responseSchema: {
+                            type: "OBJECT",
+                            properties: {
+                                objektif: { type: "STRING", description: "1 atau 2 objektif ringkas (Gunakan barisan baru untuk setiap poin)" },
+                                aktiviti: { type: "STRING", description: "Berikan 4 hingga 5 poin ringkas. (Gunakan barisan baru untuk setiap poin)" },
+                                kekuatan: { type: "STRING", description: "HANYA 1 POIN kekuatan utama sahaja. Tanpa nombor. Maks 15 patah perkataan." },
+                                kelemahan: { type: "STRING", description: "HANYA 1 POIN kelemahan utama sahaja. Tanpa nombor. Maks 15 patah perkataan." },
+                                rumusan: { type: "STRING", description: "Gabungan 1 ayat rumusan & 1 cadangan. Maks 20 patah perkataan." }
+                            },
+                            required: ["objektif", "aktiviti", "kekuatan", "kelemahan", "rumusan"]
+                        }
+                    }
+                };
+
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+                const options = {
+                    method: 'POST', 
+                    headers: { 'Content-Type': 'application/json' }, 
+                    body: JSON.stringify(payload)
+                };
+
+                // Teknik Exponential Backoff untuk memanggil API secara berulang jika gagal (sangat sesuai untuk deployment)
+                const delays = [1000, 2000, 4000, 8000, 16000];
+                let data = null;
+                let fetchSuccess = false;
+
+                for (let i = 0; i <= delays.length; i++) {
+                    try {
+                        const response = await fetch(url, options);
+                        if (!response.ok) throw new Error(`HTTP Ralat: ${response.status}`);
+                        data = await response.json();
+                        fetchSuccess = true;
+                        break; // Keluar dari loop jika berjaya
+                    } catch (error) {
+                        if (i === delays.length) {
+                            alert("Harap maaf, sistem gagal menyambung ke pelayan AI selepas beberapa cubaan. Sila pastikan rangkaian anda stabil atau cuba sebentar lagi.");
+                            return; // Batalkan proses jika masih gagal selepas semua cubaan
+                        }
+                        // Tunggu sebentar mengikut aturan delay sebelum cuba semula
+                        await new Promise(resolve => setTimeout(resolve, delays[i]));
+                    }
+                }
+                
+                // Jika proses mendapatkan data berjaya dan strukturnya betul
+                if (fetchSuccess && data && data.candidates && data.candidates[0].content.parts[0].text) {
+                    const res = JSON.parse(data.candidates[0].content.parts[0].text);
+                    
+                    const objArr = parseAiListToArray(res.objektif).slice(0, 2);
+                    const aktArr = parseAiListToArray(res.aktiviti).slice(0, 5);
+                    
+                    document.getElementById('objektifContainer').innerHTML = '';
+                    document.getElementById('aktivitiContainer').innerHTML = '';
+                    
+                    objArr.forEach(val => addBulletRow('objektifContainer', 'objektif-item', 2, 'Taipkan objektif...', val));
+                    aktArr.forEach(val => addBulletRow('aktivitiContainer', 'aktiviti-item', 5, 'Taipkan aktiviti...', val));
+                    if(objArr.length===0) addBulletRow('objektifContainer', 'objektif-item', 2);
+                    if(aktArr.length===0) addBulletRow('aktivitiContainer', 'aktiviti-item', 5);
+
+                    document.getElementById('inputKekuatan').value = res.kekuatan ? res.kekuatan.replace(/^1\.\s*/, '').replace(/^[-•]\s*/, '') : "";
+                    document.getElementById('inputKelemahan').value = res.kelemahan ? res.kelemahan.replace(/^1\.\s*/, '').replace(/^[-•]\s*/, '') : "";
+                    document.getElementById('inputCadangan').value = res.rumusan ? res.rumusan.replace(/^1\.\s*/, '').replace(/^[-•]\s*/, '') : "";
+                    
+                    standardFields.forEach(f => {
+                        const el = document.getElementById('input' + f);
+                        if(el) localStorage.setItem('laporan_' + f, el.value);
+                    });
+                    saveDynamicData();
+                }
+            } catch (e) { 
+                console.error("Ralat pemprosesan maklumat:", e);
+                alert("Ralat semasa memproses jawapan dari AI. Sila semak sambungan anda dan cuba lagi.");
+            } finally { 
+                btn.innerHTML = originalContent; 
+                btn.disabled = false; 
+                validateForm(); 
+            }
+        }
+
+        // --- CORE LOGIC LAIN-LAIN ---
+        function validateForm() {
+            const btn = document.getElementById('btnGenerate');
+            const msg = document.getElementById('validationMsg');
+            let filled = true;
+            
+            document.querySelectorAll('.standard-input[required]').forEach(i => { if(!i.value.trim()) filled = false; });
+            
+            const objInputs = document.querySelectorAll('.objektif-item');
+            if(objInputs.length === 0) filled = false;
+            objInputs.forEach(i => { if(!i.value.trim()) filled = false; });
+
+            const aktInputs = document.querySelectorAll('.aktiviti-item');
+            if(aktInputs.length === 0) filled = false;
+            aktInputs.forEach(i => { if(!i.value.trim()) filled = false; });
+
+            const hasImg = document.getElementById('inputGambar').files.length >= 3;
+
+            if (filled && hasImg) {
+                btn.disabled = false;
+                btn.classList.replace('bg-gray-400', 'bg-blue-600');
+                btn.classList.remove('cursor-not-allowed');
+                msg.classList.add('hidden');
+            } else {
+                btn.disabled = true;
+                btn.classList.replace('bg-blue-600', 'bg-gray-400');
+                btn.classList.add('cursor-not-allowed');
+                msg.classList.remove('hidden');
+            }
+        }
+
+        function resetForm() {
+            if(confirm("Padam semua data dalam borang ini?")) {
+                document.getElementById('reportForm').reset();
+                standardFields.forEach(f => localStorage.removeItem('laporan_' + f));
+                localStorage.removeItem('laporan_Objektif');
+                localStorage.removeItem('laporan_Aktiviti');
+                uploadedImages = [];
+                document.getElementById('formPreview').innerHTML = "";
+                loadDynamicData();
+                validateForm();
+            }
+        }
+
+        function previewImages() {
+            const input = document.getElementById('inputGambar');
+            const preview = document.getElementById('formPreview');
+            if (input.files.length > 6) { alert("Had maksimum adalah 6 keping gambar."); input.value = ""; return; }
+            uploadedImages = []; preview.innerHTML = "";
+            Array.from(input.files).forEach(file => {
+                const r = new FileReader();
+                r.onload = (e) => {
+                    uploadedImages.push(e.target.result);
+                    const div = document.createElement('div');
+                    div.innerHTML = `<img src="${e.target.result}" class="w-full h-full object-cover rounded-md border shadow-sm">`;
+                    preview.appendChild(div);
+                };
+                r.readAsDataURL(file);
+            });
+            validateForm();
+        }
+
+        function formatArrayToFlexboxHTML(arr, listType) {
+            if (!arr || arr.length === 0) return "-";
+            return arr.map((item, idx) => {
+                const marker = listType === 'number' ? `${idx + 1}.` : '•';
+                return `
+                    <div style="display: flex; align-items: flex-start; margin-top: 3px; margin-bottom: 3px;">
+                        <span style="min-width: 18px; flex-shrink: 0; font-weight: bold;">${marker}</span>
+                        <span style="flex-grow: 1; text-align: justify;">${item}</span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function formatDateMy(dateString) {
+            if (!dateString) return "";
+            const parts = dateString.split('-');
+            if (parts.length === 3) {
+                return `${parts[2]}/${parts[1]}/${parts[0]}`; // Convert YYYY-MM-DD to DD/MM/YYYY
+            }
+            return dateString;
+        }
+
+        function startGenerationProcess() {
+            // Render Standard Data
+            standardFields.forEach(f => {
+                if(f === 'TarikhMula' || f === 'TarikhTamat') return; 
+                
+                const val = document.getElementById('input' + f)?.value || "";
+                const out = document.getElementById('out' + f);
+                if(out) out.innerText = val;
+            });
+
+            // Proses Gabungan Tarikh
+            const tMula = document.getElementById('inputTarikhMula').value;
+            const tTamat = document.getElementById('inputTarikhTamat').value;
+            
+            let gabunganTarikh = formatDateMy(tMula);
+            if (tTamat && tTamat !== tMula) {
+                gabunganTarikh += ` - ${formatDateMy(tTamat)}`;
+            }
+            document.getElementById('outTarikh').innerText = gabunganTarikh || "-";
+
+            // Render Dynamic Arrays ke HTML Flexbox
+            const objValues = getDynamicValues('objektif-item');
+            document.getElementById('outObjektif').innerHTML = formatArrayToFlexboxHTML(objValues, 'number');
+
+            const aktValues = getDynamicValues('aktiviti-item');
+            document.getElementById('outAktiviti').innerHTML = formatArrayToFlexboxHTML(aktValues, 'bullet');
+
+            // Render Images
+            const outImg = document.getElementById('outImages');
+            outImg.innerHTML = "";
+            uploadedImages.forEach(s => {
+                const i = document.createElement('img');
+                i.src = s; i.className = "report-img";
+                outImg.appendChild(i);
+            });
+
+            document.getElementById('report-preview-modal').style.display = 'block';
+            window.scrollTo(0, 0); document.getElementById('report-preview-modal').scrollTo(0, 0);
+            
+            setTimeout(() => generatePDFAction(), 800);
+        }
+
+        async function uploadToSheet(pdfBase64, pdfName) {
+            const objStr = getDynamicValues('objektif-item').join('\n');
+            const aktStr = getDynamicValues('aktiviti-item').join('\n');
+
+            const data = {
+                nama: document.getElementById('inputNama').value,
+                unit: document.getElementById('inputUnit').value,
+                anjuran: document.getElementById('inputAnjuran').value,
+                tarikh: document.getElementById('outTarikh').innerText, 
+                sasaran: document.getElementById('inputSasaran').value,
+                objektif_raw: objStr, 
+                aktiviti_raw: aktStr,
+                pdfData: pdfBase64,
+                pdfName: pdfName
+            };
+            try {
+                await fetch(scriptUrl, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(data) });
+                return true;
+            } catch (e) { return false; }
+        }
+
+        function generatePDFAction() {
+            const el = document.getElementById('report-content');
+            const txt = document.getElementById('loading-text');
+            const marginBox = document.getElementById('report-preview-modal');
+            const spin = document.getElementById('loading-spinner');
+            const filename = `OPR_${document.getElementById('inputNama').value}.pdf`;
+
+            spin.classList.remove('hidden'); txt.innerText = "Menjana PDF..."; marginBox.scrollTo(0, 0);
+
+            const opt = {
+                margin: 0, filename: filename, image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { scale: 2, useCORS: true, scrollY: 0, scrollX: 0 },
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+
+            const worker = html2pdf().set(opt).from(el);
+
+            worker.outputPdf('datauristring').then(async (uri) => {
+                const base64 = uri.split(',')[1];
+                txt.innerText = "Menghantar ke Google Drive...";
+                await uploadToSheet(base64, filename);
+                
+                txt.innerText = "Memuat turun fail...";
+                worker.save().then(() => {
+                    txt.innerText = "Selesai!"; spin.classList.add('hidden');
+                    setTimeout(() => closeModal(), 2000);
+                });
+            }).catch(e => {
+                txt.innerText = "Ralat PDF!"; spin.classList.add('hidden');
+            });
+        }
+
+        function closeModal() { document.getElementById('report-preview-modal').style.display = 'none'; }
+        
+        function toggleApiSettings() {
+            const el = document.getElementById('apiSettings');
+            el.classList.toggle('hidden');
+            if (!el.classList.contains('hidden')) {
+                document.getElementById('userApiKey').value = apiKey;
+                document.getElementById('scriptUrlInput').value = scriptUrl;
+            }
+        }
+        function saveSettings() {
+            const url = document.getElementById('scriptUrlInput').value.trim();
+            scriptUrl = url || defaultScriptUrl;
+            localStorage.setItem('scriptUrl', scriptUrl);
+            fetchTeacherNames(); alert("Tetapan disimpan!"); toggleApiSettings();
+        }
+        async function fetchTeacherNames() {
+            if (!scriptUrl) return;
+            try {
+                const response = await fetch(scriptUrl); const names = await response.json();
+                const datalist = document.getElementById('guruList'); datalist.innerHTML = "";
+                names.forEach(name => { const option = document.createElement('option'); option.value = name; datalist.appendChild(option); });
+            } catch (e) { console.error("Ralat senarai nama:", e); }
+        }
+    </script>
+</body>
+</html>
